@@ -124,22 +124,41 @@ namespace Bipolar.InterfaceSerialization.SourceGeneration
 
             void WriteMethod(IMethodSymbol method)
             {
-                string returnTypeName = method.ReturnType.ToDisplayString();
+                string returnTypeName = method.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string methodName = method.Name;
 
-                var parameters = string.Join(", ", method.Parameters.Select(p => $"{p.Type.ToDisplayString()} {p.Name}"));
-                var arguments = string.Join(", ", method.Parameters.Select(p => p.Name));
+                var parameters = string.Join(", ", method.Parameters.Select(p =>
+                {
+                    var refKind = GetRefKind(p);
+                    return $"{refKind}{p.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {p.Name}";
+                }));
+                var arguments = string.Join(", ", method.Parameters.Select(p => 
+                {
+                    var refKind = GetRefKind(p);
+                    return $"{refKind}{p.Name}"; 
+                }));
 
                 writer.Write($"public ");
                 if (methodName == "Value")
                     writer.Write($"new ");
 
                 writer.WriteLine($"{returnTypeName} {methodName}({parameters}) => {valueText}.{methodName}({arguments});");
+
+                string GetRefKind(IParameterSymbol parameter)
+                {
+                    return parameter.RefKind switch
+                    {
+                        RefKind.Ref => "ref ",
+                        RefKind.Out => "out ",
+                        RefKind.In => "in ",
+                        _ => string.Empty
+                    };
+                }
             }
 
             void WriteProperty(IPropertySymbol property)
             {
-                string returnTypeName = property.Type.ToDisplayString();
+                string returnTypeName = property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string propertyName = property.Name;
 
                 bool hasGet = property.GetMethod != null;
@@ -182,7 +201,7 @@ namespace Bipolar.InterfaceSerialization.SourceGeneration
 
             void WriteEvent(IEventSymbol @event)
             {
-                var eventTypeName = @event.Type.ToDisplayString();
+                var eventTypeName = @event.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 var eventName = @event.Name;
 
                 writer.WriteLine($"public event {eventTypeName} {eventName}");
